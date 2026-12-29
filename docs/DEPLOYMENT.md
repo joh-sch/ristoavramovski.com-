@@ -152,22 +152,78 @@ both verified rather than assumed:
 
 ---
 
-## 5. Backups
+## 5. Content sync and backups
 
-Git does not back up the posts. Back up from the server:
+**The invariant: content flows server → local, code flows local → server, and
+the two never cross.**
 
-```sh
-rsync -az --delete \
-  user@server:/var/www/stream.example.com/development-site/content/ \
-  ./backups/content/
+Posts, projects and the drawing are created by the artist *on the server* and
+are gitignored. They have to be: §3 hard-resets the checkout to the remote
+branch, so anything tracked would be overwritten on every deploy. Content is
+data — the equivalent of database rows — not source.
 
-rsync -az \
-  user@server:/var/www/stream.example.com/development-site/storage/accounts/ \
-  ./backups/accounts/
+The consequence is that the server is the only machine that has the real
+content. `npm run content:*` is what brings it back here and keeps a dated
+archive of it.
+
+| Command | Does |
+|---|---|
+| `npm run content:status` | Compare both sides. Changes nothing. |
+| `npm run content:pull` | Mirror the server's content down, then archive it |
+| `npm run content:snapshot` | Archive the current local content on its own |
+| `npm run content:push` | Send local content *up* — dry run unless `--force` |
+
+It shares `tools/deploy/deploy.config.json`, so there is no second host to
+configure. An optional `content` key overrides the defaults:
+
+```json
+"content": { "snapshotDir": ".content-snapshots", "keep": 10 }
 ```
 
-`content/` holds the posts and their original uploads; `storage/accounts/`
-holds the artist's login. `media/` needs no backup — it regenerates.
+### Pulling
+
+`content:pull` is the everyday command. It mirrors with `--delete`, so local
+becomes an exact copy of the server — **treat local content as a scratch
+copy**. Anything you want to keep lives in git or in a snapshot.
+
+It shows what would change and asks before deleting anything; `--yes` skips
+the prompt for scripted use. After a successful pull it clears
+`media/pages`, because thumbnails are derived and a stale one outlives the
+image it came from.
+
+If a *tracked* system page changed on the server, the pull says so. Those are
+structure rather than data and should be reviewed and committed.
+
+### Snapshots are the backup
+
+A pull ends by writing `.content-snapshots/content-<date>.tar.gz` — and since
+local now mirrors the server, that archive *is* a dated backup of the server.
+The last `keep` are retained and older ones pruned. The directory is
+gitignored: these are hundreds of megabytes of user data, not source.
+
+This is the whole backup story, so **pull regularly even when you are not
+working on content**. Nothing else copies the artist's work off that host.
+
+`storage/accounts/` is not covered — it holds the artist's login rather than
+their work, and is cheap to recreate. Back it up by hand if that matters:
+
+```sh
+rsync -rlptz user@server:/path/development-site/storage/accounts/ ./backups/accounts/
+```
+
+`media/` needs no backup; it regenerates.
+
+### Pushing is the dangerous direction
+
+`content:push` overwrites the server with this machine's copy and deletes
+anything the artist added since the last pull. It is a dry run unless given
+`--force`, and prompts even then. It exists for seeding a fresh server or
+restoring from a snapshot — not for everyday use.
+
+Both directions refuse to run if `site.txt` is missing on the source side.
+`rsync --delete` from an empty directory does not fail; it succeeds at
+deleting everything, and that guard is the difference between a no-op and
+losing the content.
 
 ---
 

@@ -38,6 +38,8 @@ tools/release/           ← optional GitHub release automation
 | `npm run updt-version <patch\|minor\|major\|x.y.z>` | Bumps `package.json` + `RISTO_2026_VERSION`; add `--commit` to commit |
 | `npm run release` | Tags and publishes a GitHub release from the changelog — see `docs/RELEASING.md` |
 | `npm run deploy` | Builds locally and updates the server over SSH — see `docs/DEPLOYMENT.md` |
+| `npm run content:pull` | Mirrors the server's content down and archives it — see `docs/DEPLOYMENT.md` |
+| `npm run content:status` | Compares local and server content without changing either |
 
 ## Conventions
 
@@ -155,5 +157,21 @@ tools/release/           ← optional GitHub release automation
 - **Drawing SVG is sanitised on write, never on read.** It is echoed into
   every visitor's page unescaped, so `Drawing::sanitiseSvg()` strips script,
   foreignObject, use, event handlers and non-fragment hrefs before storage.
+- **Content flows server → local; code flows local → server.** Posts,
+  projects and the drawing are authored on the server and gitignored, because
+  `npm run deploy` hard-resets the checkout — tracking them would overwrite
+  the artist's work on every deploy. Only the system pages that a fresh clone
+  needs to boot (`site.txt`, home, error, login, compose, stream and projects
+  roots) are tracked. Use `npm run content:pull` to come back the other way;
+  never hand-roll an `rsync --delete` in either direction.
+- **Page UUIDs belong in git.** Kirby writes a `Uuid:` into a content file the
+  first time it renders the page, so an untracked-UUID file gets a *different*
+  UUID in each environment — and `page://` links then resolve in one and break
+  in the other. The server is canonical: pull, then commit the UUIDs it wrote.
+- **Two content files in one page directory is a silent trap.**
+  `Cms\Inventory::template()` takes the *last* match alphabetically ("will
+  overwrite and use the last match for historic reasons"). `content/stream/`
+  held both `default.txt` and `stream.txt`, and resolved to `stream` purely
+  because `s` sorts after `d`. Renaming a template can flip it.
 - **Never commit** generated assets, `vendor/`, `storage/`, `media/`, or
   `config.localhost.php`.

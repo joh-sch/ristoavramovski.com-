@@ -18,6 +18,12 @@ blueprints — may change in any minor release. See `docs/RELEASING.md`.
 - **Project image uploads.** Upload or select attached project images directly
   from an image layer in the Panel; project images use their own file template
   and alt-text metadata.
+- **Content sync.** `npm run content:pull` mirrors the server's content
+  directory down to the local checkout and archives it as a dated tarball;
+  `content:status` compares the two without touching either. Content is
+  gitignored because a deploy hard-resets the server, so this is also the
+  only backup of the artist's work. `content:push` exists for seeding or
+  restoring and is a dry run unless forced.
 
 ### Changed
 
