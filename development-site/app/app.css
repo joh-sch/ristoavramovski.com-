@@ -282,12 +282,6 @@ html.is-animating .transition-fade {
 
 .tile__project {
   position: relative;
-  padding-block-end: 1.5rem;
-}
-
-.tile__project-title {
-  margin: 0 0 0.75rem;
-  font-size: 1rem;
 }
 
 /*
@@ -317,8 +311,17 @@ html.is-animating .transition-fade {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 
-  /* Blur reaches up and left from the hindmost layer, which sits at 0,0. */
-  padding-block-start: max(0rem, calc(var(--stack-shadow-blur) - var(--stack-shadow-y)));
+  /*
+   * Centred, by making the space around the stack symmetric on both axes.
+   *
+   * Vertically that means matching the room left under the hindmost layer,
+   * which is the shadow's downward reach — larger than its upward reach, so
+   * the top takes the same value rather than the smaller one it strictly
+   * needs. Horizontally it already balances: the layers start at the inline
+   * start and fan to the end, so an end padding of fan + blur leaves exactly
+   * blur on each side.
+   */
+  padding-block-start: calc(var(--stack-shadow-y) + var(--stack-shadow-blur));
   padding-inline-start: var(--stack-shadow-blur);
   /* Fan, plus the shadow's reach past the frontmost layer. */
   padding-inline-end: calc(var(--stack-fan) + var(--stack-shadow-blur));
@@ -328,10 +331,18 @@ html.is-animating .transition-fade {
 .tile__project-layer {
   grid-area: 1 / 1;
   position: relative;
+  /*
+   * Centred, not stretched. Grid items fill their area by default, which made
+   * every layer as tall as the tallest in the stack and left the shorter
+   * images on a band of bare paper. Centring gives each layer exactly its
+   * image's height and sits it on the middle of the one behind it, so the
+   * sheets read as concentric with the fan offset applied on top — rather
+   * than all hanging from the same top edge.
+   */
+  align-self: center;
   min-width: 0;
   margin: 0;
   background: var(--color-paper);
-  box-shadow: 0 var(--stack-shadow-y) var(--stack-shadow-blur) rgb(0 0 0 / 12%);
   /*
    * Equal steps along one diagonal: the frontmost layer sits top-right, each
    * one behind it moves down-left by the same amount. Whole translate values
