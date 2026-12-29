@@ -127,7 +127,12 @@ export default class StreamFeed extends Component {
     if (width === 0) return;
 
     this.columns = BREAKPOINTS.reduce((n, bp) => (width >= bp.minWidth ? bp.columns : n), 1);
-    this.columnWidth = (width - GAP * (this.columns - 1)) / this.columns;
+    // Floored, not fractional. A fractional column width puts every column
+    // after the first on a half-pixel, and everything inside it then renders
+    // off the pixel grid — which reads as softened, very slightly misaligned
+    // edges on the stacked project layers. The grid gives up at most
+    // (columns - 1) pixels of width on the right to keep every tile sharp.
+    this.columnWidth = Math.floor((width - GAP * (this.columns - 1)) / this.columns);
     this.columnHeights = new Array(this.columns).fill(0);
 
     this.place(Array.from(this.ref.grid.children));

@@ -283,7 +283,6 @@ html.is-animating .transition-fade {
 .tile__project {
   position: relative;
   padding-block-end: 1.5rem;
-  perspective: 55rem;
 }
 
 .tile__project-title {
@@ -291,12 +290,39 @@ html.is-animating .transition-fade {
   font-size: 1rem;
 }
 
+/*
+ * The stack is axonometric, not perspectival — layers are offset along one
+ * diagonal and never rotated or scaled.
+ *
+ * An earlier version tilted each layer with rotateX(1deg) inside a
+ * `perspective`, which is a perspective projection: parallel edges converge,
+ * every layer lands at a slightly different scale, and the edges fall on
+ * fractional pixels. At the 0.75rem offsets used here that reads as each sheet
+ * being slightly crooked rather than as depth. A parallel projection is also
+ * what "isometric" actually means.
+ *
+ * The padding is geometry, not decoration. `content-visibility: auto` on a
+ * placed tile implies `contain: layout style paint`, and paint containment
+ * clips to the padding box — so anything the stack puts outside that box is
+ * cut off, including the soft part of a shadow. The four sides below reserve
+ * exactly the fan plus the shadow's reach, which is why the shadow stopped
+ * being sliced along the top-left corner.
+ */
 .tile__project-stack {
+  --stack-step: 0.75rem;
+  --stack-shadow-y: 0.35rem;
+  --stack-shadow-blur: 0.9rem;
+  --stack-fan: calc(var(--project-stack-depth) * var(--stack-step));
+
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding: 0 2.25rem 2.25rem 0;
-  perspective: 60rem;
-  transform-style: preserve-3d;
+
+  /* Blur reaches up and left from the hindmost layer, which sits at 0,0. */
+  padding-block-start: max(0rem, calc(var(--stack-shadow-blur) - var(--stack-shadow-y)));
+  padding-inline-start: var(--stack-shadow-blur);
+  /* Fan, plus the shadow's reach past the frontmost layer. */
+  padding-inline-end: calc(var(--stack-fan) + var(--stack-shadow-blur));
+  padding-block-end: calc(var(--stack-fan) + var(--stack-shadow-y) + var(--stack-shadow-blur));
 }
 
 .tile__project-layer {
@@ -305,17 +331,18 @@ html.is-animating .transition-fade {
   min-width: 0;
   margin: 0;
   background: var(--color-paper);
-  box-shadow: 0 0.35rem 0.9rem rgb(0 0 0 / 12%);
-  transform:
-    translate3d(
-      calc((var(--project-stack-depth) - var(--project-depth)) * 0.75rem),
-      calc(var(--project-depth) * 0.75rem),
-      calc(var(--project-depth) * -2px)
-    )
-    rotateX(1deg);
+  box-shadow: 0 var(--stack-shadow-y) var(--stack-shadow-blur) rgb(0 0 0 / 12%);
+  /*
+   * Equal steps along one diagonal: the frontmost layer sits top-right, each
+   * one behind it moves down-left by the same amount. Whole translate values
+   * only, so every edge stays on the same pixel grid as the one in front.
+   */
+  transform: translate(
+    calc((var(--project-stack-depth) - var(--project-depth)) * var(--stack-step)),
+    calc(var(--project-depth) * var(--stack-step))
+  );
   z-index: calc(var(--project-layer-count) - var(--project-index));
 }
-
 
 .tile__project-text {
   padding: 0.75rem;
@@ -323,18 +350,8 @@ html.is-animating .transition-fade {
 
 @media (max-width: 40rem) {
   .tile__project-stack {
-    padding-right: 1.125rem;
-    padding-bottom: 1.125rem;
-  }
-
-  .tile__project-layer {
-    transform:
-      translate3d(
-        calc((var(--project-stack-depth) - var(--project-depth)) * 0.375rem),
-        calc(var(--project-depth) * 0.375rem),
-        calc(var(--project-depth) * -1px)
-      )
-      rotateX(0.5deg);
+    --stack-step: 0.375rem;
+    --stack-shadow-blur: 0.6rem;
   }
 }
 

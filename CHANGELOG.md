@@ -34,6 +34,19 @@ blueprints — may change in any minor release. See `docs/RELEASING.md`.
   removing the chunk rather than re-encoding — and a one-off repair script
   (`tools/content/fix-icc-profiles.php`) cleans files uploaded earlier.
   Affected 18 of 34 PNGs on this site.
+- **Project layer stacks sit straight.** The layers were tilted with
+  `rotateX` inside a `perspective`, which is a perspective projection: edges
+  converge and each layer lands at a slightly different scale and on
+  fractional pixels. They are now a parallel (axonometric) projection — equal
+  offsets along one diagonal, no rotation — which is what "isometric" means.
+- **The stack's drop shadow is no longer clipped.** `content-visibility: auto`
+  on a placed tile implies `contain: paint`, which clips to the padding box,
+  and the shadow's blur reached past it. The stack now reserves the fan plus
+  the shadow's reach on all four sides.
+- **Masonry columns land on whole pixels.** The column width was fractional,
+  so every column after the first sat on a half-pixel and everything inside it
+  rendered off the pixel grid, softening edges.
+
 - **Panel uploads now go through the image pipeline.** Conversion and thumb
   pre-generation ran only in `Posts/Projects::create()`, which the Panel does
   not use, so Panel-uploaded files were never processed. Both now run from
