@@ -2,11 +2,46 @@ Title: Home
 
 ----
 
-Description:
+Text: Foundation ready. Replace this with project content.
 
 ----
 
-Text: Foundation ready. Replace this with project content.
+Curated:
+
+- 
+  item:
+    - page://8xruhcqyx70i2xqm
+  display: ""
+  slideheight: ""
+  span: "2"
+- 
+  item:
+    - page://xpxhfm2ngfshpgma
+  display: slideshow
+  slideheight: 2
+  span: "4"
+- 
+  item:
+    - page://aqgcqefwymylzrto
+  display: ""
+  slideheight: ""
+  span: "1"
+
+----
+
+Description: 
+
+----
+
+Gridcolumns: 6
+
+----
+
+Gridgap: 0
+
+----
+
+Layoutmode: curated
 
 ----
 
