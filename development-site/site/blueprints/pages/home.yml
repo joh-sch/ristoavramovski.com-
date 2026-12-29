@@ -28,9 +28,13 @@ tabs:
             empty: Nothing here yet — add an item to start composing the grid.
             columns:
               item:
-                width: 2/3
+                width: 2/4
+              display:
+                width: 1/4
+              slideHeight:
+                width: 1/4
               span:
-                width: 1/3
+                width: 1/4
             fields:
               item:
                 type: pages
@@ -38,6 +42,32 @@ tabs:
                 max: 1
                 query: site.curatable
                 help: A project or a post.
+              display:
+                type: select
+                label: Display
+                default: default
+                empty: false
+                options:
+                  default: Stack
+                  slideshow: Slideshow
+                help: >
+                  Stack overlaps the project's images. Slideshow lays them in
+                  a row at a fixed height and scrolls sideways.
+
+              slideHeight:
+                type: number
+                label: Height
+                default: 2
+                min: 0.5
+                max: 8
+                step: 0.5
+                after: columns
+                when:
+                  display: slideshow
+                help: >
+                  How tall the strip is, measured in column widths. Two means
+                  as tall as two columns are wide.
+
               span:
                 extends: fields/tile-span
 

@@ -18,6 +18,19 @@ blueprints — may change in any minor release. See `docs/RELEASING.md`.
 - **Project image uploads.** Upload or select attached project images directly
   from an image layer in the Panel; project images use their own file template
   and alt-text metadata.
+- **Floating nav.** The three corner widgets are one floating bar, with their
+  panels opening upward out of it.
+- **Interaction bubbles.** Tiles reveal circular actions on hover, scaling up
+  with a short overshoot and staggering down the stack. Favouriting is stored
+  per visitor in local storage — no account, no server round-trip — and an
+  info bubble grows into a box holding the item's title, year and categories.
+  Categories are a new field on projects and appear as pills on the tile's
+  opposite edge.
+- **Slideshow items.** A curated row can display a project as a sideways
+  strip instead of a stack. Its height is fixed at a multiple of one column's
+  width, which is what lets several slides share the row: each slide is
+  height-constrained, so its width is its own aspect ratio times that height.
+  Scrolls natively, with arrow bubbles that page by the visible width.
 - **Curated front page.** A layout switch on the home blueprint's new
   Settings tab chooses between the chronological feed and a hand-ordered
   list. Curated mode renders exactly the items selected, in the order given,

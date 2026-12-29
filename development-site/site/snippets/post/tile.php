@@ -25,10 +25,20 @@ $override = isset($span) ? $span : null;
 // feed its varied rhythm. The layout clamps this to the column count.
 $span = $override !== null ? (int) $override : ($size === 'l' ? 2 : 1);
 
+// How the item is presented, which is a placement decision rather than a
+// property of the post — a curated row chooses it. The template still decides
+// which snippet exists to render; this only picks between variants of one.
+$display = isset($display) ? (string) $display : 'default';
+$variant = $display === 'slideshow' && $type === 'project' ? 'post/project-slideshow' : 'post/' . $type;
+
 ?>
 <article
-  class="tile tile--<?= esc(str_replace('post-', '', $type), 'attr') ?> tile--size-<?= esc($size, 'attr') ?>"
+  class="tile tile--<?= esc(str_replace('post-', '', $type), 'attr') ?> tile--size-<?= esc($size, 'attr') ?> tile--display-<?= esc($display, 'attr') ?>"
   data-span="<?= esc($span, 'attr') ?>"
   id="tile-<?= esc($post->num(), 'attr') ?>">
-  <?php snippet('post/' . $type, ['post' => $post]) ?>
+  <?php snippet($variant, [
+      'post'        => $post,
+      'slideHeight' => isset($slideHeight) ? (float) $slideHeight : 2.0,
+  ]) ?>
+  <?php snippet('tile-actions/tile-actions', ['post' => $post]) ?>
 </article>

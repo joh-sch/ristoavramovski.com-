@@ -7,6 +7,9 @@ import PostComposer from '../site/snippets/post-composer/js/post-composer.js';
 import StreamFeed from '../site/snippets/stream-feed/js/stream-feed.js';
 import ThemeControls from '../site/snippets/theme-controls/js/theme-controls.js';
 import DrawControls from '../site/snippets/draw-controls/js/draw-controls.js';
+import Favourites from '../site/snippets/favourites/js/favourites.js';
+import TileInfo from '../site/snippets/tile-info/js/tile-info.js';
+import Slideshow from '../site/snippets/slideshow/js/slideshow.js';
 // create-comp inserts new imports here
 
 const components = {
@@ -15,6 +18,9 @@ const components = {
   'StreamFeed': StreamFeed,
   'ThemeControls': ThemeControls,
   'DrawControls': DrawControls,
+  'Favourites': Favourites,
+  'TileInfo': TileInfo,
+  'Slideshow': Slideshow,
   // create-comp inserts new registrations here
 };
 

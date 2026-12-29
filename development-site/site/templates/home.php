@@ -28,7 +28,7 @@ if (Risto\Stream\Curated::isActive($page) === true) {
     $items = [];
 
     foreach ($feed['posts'] as $post) {
-        $items[] = ['post' => $post, 'span' => null];
+        $items[] = ['post' => $post, 'span' => null, 'display' => 'default', 'slideHeight' => 2.0];
     }
 
     $nextCursor = $feed['nextCursor'];

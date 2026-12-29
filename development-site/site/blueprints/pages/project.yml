@@ -49,6 +49,17 @@ columns:
         type: fields
         fields:
           date: fields/post-date
+          categories:
+            type: tags
+            label: Categories
+            icon: tag
+            separator: ","
+            help: >
+              Shown on the tile when it is hovered. Existing categories are
+              offered as you type; anything new is accepted.
+            options:
+              type: query
+              query: site.projectCategories
           sortkey:
             type: hidden
           requestId:

@@ -59,9 +59,20 @@ $metaDescription = $page->description()->or($site->description());
     // this subtree separately. Global components belong in here.
   ?>
   <div id="chrome">
-    <?php if (($showControls ?? true) === true) snippet('stream-controls/stream-controls') ?>
-    <?php snippet('theme-controls/theme-controls') ?>
-    <?php snippet('draw-controls/draw-controls') ?>
+    <?php
+      // The floating nav. A plain wrapper, never a component: gia resolves
+      // refs across nested components, so a component here would adopt the
+      // refs of every control inside it. See CLAUDE.md.
+    ?>
+    <nav class="toaster" aria-label="Site">
+      <?php if (($showControls ?? true) === true) snippet('stream-controls/stream-controls') ?>
+      <?php snippet('draw-controls/draw-controls') ?>
+      <?php snippet('theme-controls/theme-controls') ?>
+    </nav>
+
+    <?php snippet('favourites/favourites') ?>
+    <?php snippet('tile-info/tile-info') ?>
+    <?php snippet('slideshow/slideshow') ?>
   </div>
 
   <?php // The saved drawing, flat SVG. Visible to everyone, costs no JS. ?>

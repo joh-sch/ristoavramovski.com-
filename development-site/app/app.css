@@ -76,10 +76,7 @@ html.is-animating .transition-fade {
 /* ── Stream controls ──────────────────────────────────────────────────── */
 
 .stream-controls {
-  position: fixed;
-  top: 1rem;
-  right: 1rem;
-  z-index: 10;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -185,7 +182,8 @@ html.is-animating .transition-fade {
  * underneath it would be unreachable.
  */
 .stream {
-  padding: 4rem 0 6rem;
+  /* padding: 4rem 0 6rem; old config */
+  padding: 0 0 6rem;
 }
 
 /*
@@ -282,6 +280,15 @@ html.is-animating .transition-fade {
 
 .tile__project {
   position: relative;
+  /*
+   * Contains the layers' z-indexes. They count up from the number of layers
+   * in the stack, so without this a six-layer project paints over anything
+   * in the tile sitting below that number — the interaction bubbles among
+   * them. Isolating keeps the comparison inside the stack, whatever its
+   * depth, instead of relying on the bubbles outranking a figure that grows
+   * with the content.
+   */
+  isolation: isolate;
 }
 
 /*
@@ -384,10 +391,7 @@ html.is-animating .transition-fade {
 /* ── Theme controls ───────────────────────────────────────────────────── */
 
 .theme-controls {
-  position: fixed;
-  right: 1rem;
-  bottom: 1rem;
-  z-index: 10;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -491,10 +495,7 @@ html.is-animating .transition-fade {
 }
 
 .draw-controls {
-  position: fixed;
-  left: 1rem;
-  bottom: 1rem;
-  z-index: 10;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -609,4 +610,488 @@ html.is-animating .transition-fade {
 
 @media (prefers-reduced-motion: reduce) {
   .draw-controls__spinner { animation-duration: 2.4s; }
+}
+
+/* ── Toaster nav ──────────────────────────────────────────────────────── */
+
+/*
+ * One floating bar instead of three anchored corners, sitting above the grid
+ * rather than reserving space in it.
+ */
+.toaster {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  z-index: 20;
+  translate: -50% 0;
+
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+
+  padding: 0.375rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-paper) 82%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent),
+    0 0.5rem 1.5rem color-mix(in srgb, var(--color-ink) 14%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+/*
+ * Panels open upward out of the bar. They were anchored to a screen corner
+ * before, which would now put them over the middle of the page.
+ */
+.toaster .theme-controls__panel,
+.toaster .draw-controls__panel {
+  position: absolute;
+  bottom: calc(100% + 0.625rem);
+  right: 0;
+  z-index: 1;
+  border-radius: 0.75rem;
+  box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--color-ink) 18%, transparent);
+}
+
+.toaster .draw-controls__panel {
+  right: auto;
+  left: 0;
+}
+
+/* Round, to match the bubbles on the tiles. */
+.toaster .stream-controls__add,
+.toaster .theme-controls__toggle,
+.toaster .draw-controls__toggle,
+.toaster .stream-controls__logout-button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.toaster .stream-controls__add,
+.toaster .theme-controls__toggle,
+.toaster .draw-controls__toggle {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.toaster .stream-controls__logout-button {
+  padding-inline: 0.75rem;
+}
+
+.toaster .stream-controls__add:hover,
+.toaster .theme-controls__toggle:hover,
+.toaster .draw-controls__toggle:hover,
+.toaster .stream-controls__logout-button:hover {
+  background: color-mix(in srgb, var(--color-ink) 10%, transparent);
+}
+
+/* ── Tile interaction bubbles ─────────────────────────────────────────── */
+
+/*
+ * Revealed on hover, stacked at the tile's top-right.
+ *
+ * Each bubble scales up from nothing with a short overshoot, and the stack
+ * staggers top to bottom — that is what makes the group read as one gesture
+ * rather than as several things appearing at once. The delay comes from
+ * --bubble-index in the markup, so adding an action needs no new rule.
+ *
+ * No `will-change`: these animate rarely, and promoting every tile's bubbles
+ * in an endless feed would cost real memory. See CLAUDE.md.
+ */
+.tile {
+  position: relative;
+
+  /* Shared by the bubble stack, the tags and the details box, so the box can
+     line up with the bubble that opens it. */
+  --bubble-size: 3.375rem;
+  --bubble-gap: 0.5rem;
+  --bubble-inset: 0.5rem;
+}
+
+.tile-actions {
+  position: absolute;
+  top: var(--bubble-inset);
+  right: var(--bubble-inset);
+  z-index: 2;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--bubble-gap);
+
+  /* The container never eats clicks; the bubbles take them individually. */
+  pointer-events: none;
+}
+
+.tile-actions__bubble {
+  display: grid;
+  place-items: center;
+  width: var(--bubble-size);
+  height: var(--bubble-size);
+  padding: 0;
+
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-paper) 88%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 8%, transparent);
+  color: var(--color-ink);
+  cursor: pointer;
+
+  opacity: 0;
+  scale: 0;
+  transition:
+    opacity 120ms ease,
+    scale 190ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Reversed on the way out, so the stack retracts bottom-up. */
+  transition-delay: calc((1 - var(--bubble-index, 0)) * 45ms);
+}
+
+.tile:hover .tile-actions__bubble,
+.tile:focus-within .tile-actions__bubble {
+  opacity: 1;
+  scale: 1;
+  pointer-events: auto;
+  transition-delay: calc(var(--bubble-index, 0) * 60ms);
+}
+
+/* Touch has no hover, so the bubbles would otherwise never appear. */
+@media (hover: none) {
+  .tile-actions__bubble {
+    opacity: 1;
+    scale: 1;
+    pointer-events: auto;
+    transition-delay: 0ms;
+  }
+}
+
+.tile-actions__icon {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+}
+
+.tile-actions__bubble--favourite.is-on {
+  color: #e2264d;
+}
+
+.tile-actions__bubble--favourite.is-on .tile-actions__icon path {
+  fill: currentColor;
+}
+
+.tile-actions__bubble.is-bursting {
+  animation: bubble-burst 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes bubble-burst {
+  0%   { scale: 1; }
+  35%  { scale: 1.28; }
+  100% { scale: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-actions__bubble {
+    transition-duration: 1ms;
+    transition-delay: 0ms;
+  }
+
+  .tile-actions__bubble.is-bursting {
+    animation: none;
+  }
+}
+
+
+/* ── Tile category tags ───────────────────────────────────────────────── */
+
+/*
+ * The mirror of the action bubbles on the opposite edge, sharing their reveal
+ * so the two sides read as one gesture. Pills rather than circles, because
+ * these carry words and are read rather than pressed.
+ */
+.tile-tags {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2;
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.tile-tags__tag {
+  padding: 0.5rem 0.875rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-paper) 88%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 8%, transparent);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  line-height: 1;
+  white-space: nowrap;
+
+  opacity: 0;
+  scale: 0;
+  /* Grown from the edge they are anchored to, not from their middle. */
+  transform-origin: left center;
+  transition:
+    opacity 120ms ease,
+    scale 190ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition-delay: calc((1 - var(--bubble-index, 0)) * 45ms);
+}
+
+.tile:hover .tile-tags__tag,
+.tile:focus-within .tile-tags__tag {
+  opacity: 1;
+  scale: 1;
+  transition-delay: calc(var(--bubble-index, 0) * 60ms);
+}
+
+@media (hover: none) {
+  .tile-tags__tag {
+    opacity: 1;
+    scale: 1;
+    transition-delay: 0ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-tags__tag {
+    transition-duration: 1ms;
+    transition-delay: 0ms;
+  }
+}
+
+/* ── Tile details ─────────────────────────────────────────────────────── */
+
+/*
+ * The box the info bubble grows into.
+ *
+ * Anchored to the bubble's own corner and scaled from it, so it reads as the
+ * bubble expanding rather than as a panel appearing next to one. The bubble
+ * stays put on top of it and swaps its icon for a cross, which is why the box
+ * carries enough top padding to keep its text clear of it.
+ *
+ * Scaled rather than sized: animating width and height would reflow the text
+ * on every frame. The content fades in once the box is nearly open, which is
+ * what hides the distortion scaling would otherwise show.
+ */
+.tile-info {
+  position: absolute;
+  /* Starts at the bubble that opens it, not at the top of the stack. */
+  top: calc(var(--bubble-inset) + var(--info-index, 0) * (var(--bubble-size) + var(--bubble-gap)));
+  right: var(--bubble-inset);
+  z-index: 2;
+
+  width: min(17rem, calc(100% - var(--bubble-inset) * 2));
+  padding: calc(var(--bubble-size) + 0.375rem) 1.125rem 1.125rem;
+
+  border-radius: 1.5rem;
+  background: color-mix(in srgb, var(--color-paper) 92%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-ink) 8%, transparent),
+    0 0.75rem 2rem color-mix(in srgb, var(--color-ink) 14%, transparent);
+  backdrop-filter: blur(8px);
+
+  visibility: hidden;
+  opacity: 0;
+  scale: 0.12;
+  transform-origin: top right;
+  transition:
+    scale 260ms cubic-bezier(0.34, 1.46, 0.64, 1),
+    opacity 140ms ease,
+    visibility 0s linear 260ms;
+}
+
+.tile-info.is-open {
+  visibility: visible;
+  opacity: 1;
+  scale: 1;
+  transition:
+    scale 260ms cubic-bezier(0.34, 1.46, 0.64, 1),
+    opacity 120ms ease,
+    visibility 0s;
+}
+
+.tile-info__content {
+  display: grid;
+  gap: 0.25rem;
+  opacity: 0;
+  transition: opacity 110ms ease;
+}
+
+.tile-info.is-open .tile-info__content {
+  opacity: 1;
+  transition-delay: 130ms;
+}
+
+.tile-info__title {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.tile-info__meta {
+  margin: 0;
+  font-size: 0.8125rem;
+  opacity: 0.7;
+}
+
+/* The bubble sits above the box it grew out of. */
+.tile-actions {
+  z-index: 3;
+}
+
+/* Icon swap: info while closed, a cross while open. */
+.tile-actions__icon--close {
+  display: none;
+}
+
+.tile-actions__bubble--info.is-on .tile-actions__icon--close {
+  display: block;
+}
+
+.tile-actions__bubble--info.is-on .tile-actions__icon:not(.tile-actions__icon--close) {
+  display: none;
+}
+
+/*
+ * An open box must not vanish when the pointer leaves the tile.
+ */
+.tile:has(.tile-info.is-open) .tile-actions__bubble,
+.tile:has(.tile-info.is-open) .tile-tags__tag {
+  opacity: 1;
+  scale: 1;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-info,
+  .tile-info__content {
+    transition-duration: 1ms;
+    transition-delay: 0ms;
+  }
+}
+
+/* ── Slideshow tiles ──────────────────────────────────────────────────── */
+
+/*
+ * A sideways strip instead of a stack.
+ *
+ * The height is fixed at a multiple of ONE column's width, published by the
+ * masonry as --column-width. That is what makes several slides visible at
+ * once: each slide is height-constrained and width-auto, so its width is its
+ * own aspect ratio times that height. Sizing the height from the container's
+ * width instead would fit exactly one slide, however many columns it spans.
+ *
+ * The fallback applies before the layout has run, and in the no-JS flow.
+ */
+.slideshow {
+  position: relative;
+  height: calc(var(--column-width, 20rem) * var(--slide-ratio, 1));
+}
+
+.slideshow__track {
+  display: flex;
+  gap: var(--bubble-gap, 0.5rem);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+
+  /* Proximity, not mandatory: slides differ in width, and mandatory snapping
+     makes a wide one impossible to stop part-way through. */
+  scrollbar-width: none;
+}
+
+.slideshow__track::-webkit-scrollbar {
+  display: none;
+}
+
+.slideshow__slide {
+  flex: 0 0 auto;
+  height: 100%;
+  scroll-snap-align: start;
+}
+
+/* Overrides the feed's default of full-width, auto-height images. */
+.slideshow__slide .lazy,
+.slideshow__slide img {
+  width: auto;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+
+.slideshow__arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  translate: 0 -50%;
+
+  display: grid;
+  place-items: center;
+  width: var(--bubble-size, 3.375rem);
+  height: var(--bubble-size, 3.375rem);
+  padding: 0;
+
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-paper) 88%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 8%, transparent);
+  color: var(--color-ink);
+  cursor: pointer;
+
+  opacity: 0;
+  scale: 0;
+  transition:
+    opacity 120ms ease,
+    scale 190ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.slideshow__arrow--prev {
+  left: var(--bubble-inset, 0.5rem);
+}
+
+.slideshow__arrow--next {
+  right: var(--bubble-inset, 0.5rem);
+  rotate: 180deg;
+}
+
+.tile:hover .slideshow__arrow,
+.tile:focus-within .slideshow__arrow {
+  opacity: 1;
+  scale: 1;
+}
+
+/* Nothing left to scroll to in that direction. */
+.slideshow.is-at-start .slideshow__arrow--prev,
+.slideshow.is-at-end .slideshow__arrow--next {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: none) {
+  .slideshow__arrow {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slideshow__arrow {
+    transition-duration: 1ms;
+  }
+
+  .slideshow__track {
+    scroll-behavior: auto;
+  }
 }

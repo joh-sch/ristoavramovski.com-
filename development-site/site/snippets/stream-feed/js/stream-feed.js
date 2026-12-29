@@ -166,6 +166,12 @@ export default class StreamFeed extends Component {
     // edges on the stacked project layers. The grid gives up at most
     // (columns - 1) pixels of width on the right to keep every tile sharp.
     this.columnWidth = Math.floor((width - this.gap * (this.columns - 1)) / this.columns);
+    // Published so a tile can size itself from one column rather than from
+    // its own width — the slideshow strip's fixed height is a multiple of it.
+    // Written before place() measures anything, or the measurement would use
+    // the previous value.
+    this.ref.grid.style.setProperty('--column-width', `${this.columnWidth}px`);
+
     this.columnHeights = new Array(this.columns).fill(0);
 
     this.place(Array.from(this.ref.grid.children));
@@ -325,6 +331,8 @@ export default class StreamFeed extends Component {
     // Existing tiles keep their positions: packing continues from the stored
     // column heights rather than starting over.
     this.place(tiles);
+
+    document.dispatchEvent(new CustomEvent('risto:tiles-added'));
 
     refreshLazyLoad();
   }

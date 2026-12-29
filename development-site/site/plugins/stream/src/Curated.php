@@ -38,7 +38,7 @@ final class Curated
      * Entries pointing at something deleted, unlisted or still a draft are
      * dropped rather than rendered as a hole.
      *
-     * @return array<int, array{post: Page, span: int|null}>
+     * @return array<int, array{post: Page, span: int|null, display: string, slideHeight: float}>
      */
     public static function items(Page $home): array
     {
@@ -55,9 +55,13 @@ final class Curated
             // post does not need its size maintained in two places.
             $span = (int) $row->span()->value();
 
+            $height = (float) $row->slideHeight()->or(2)->value();
+
             $items[] = [
-                'post' => $post,
-                'span' => $span > 0 ? $span : null,
+                'post'        => $post,
+                'span'        => $span > 0 ? $span : null,
+                'display'     => $row->display()->or('default')->value(),
+                'slideHeight' => $height > 0 ? $height : 2.0,
             ];
         }
 

@@ -219,6 +219,26 @@ Kirby::plugin('risto/stream', [
         },
 
         /**
+         * Every category already in use, for the tags field's autocomplete.
+         *
+         * Walked bucket by bucket for the same reason as the picker: reading
+         * site.index would open every content file in the installation.
+         */
+        'projectCategories' => function (): array {
+            $seen = [];
+
+            foreach (\Risto\Stream\Curated::selectable() as $page) {
+                foreach ($page->categories()->split(',') as $category) {
+                    $seen[$category] = $category;
+                }
+            }
+
+            ksort($seen, SORT_NATURAL | SORT_FLAG_CASE);
+
+            return array_values($seen);
+        },
+
+        /**
          * Everything the curated grid's page picker may offer.
          */
         'curatable' => function (): \Kirby\Cms\Pages {

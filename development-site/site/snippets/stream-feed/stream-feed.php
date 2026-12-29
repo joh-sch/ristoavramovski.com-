@@ -32,7 +32,12 @@ $gap        = max(0, (int) ($gap ?? 16));
 
   <div g-ref="grid" class="stream-feed__grid">
     <?php foreach ($items as $item): ?>
-      <?php snippet('post/tile', ['post' => $item['post'], 'span' => $item['span']]) ?>
+      <?php snippet('post/tile', [
+          'post'    => $item['post'],
+          'span'    => $item['span'],
+          'display' => $item['display'] ?? 'default',
+          'slideHeight' => $item['slideHeight'] ?? 2.0,
+      ]) ?>
     <?php endforeach ?>
   </div>
 
