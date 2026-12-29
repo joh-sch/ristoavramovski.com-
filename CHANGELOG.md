@@ -18,6 +18,16 @@ blueprints — may change in any minor release. See `docs/RELEASING.md`.
 - **Project image uploads.** Upload or select attached project images directly
   from an image layer in the Panel; project images use their own file template
   and alt-text metadata.
+- **Curated front page.** A layout switch on the home blueprint's new
+  Settings tab chooses between the chronological feed and a hand-ordered
+  list. Curated mode renders exactly the items selected, in the order given,
+  with everything else hidden and no pagination — a list that only changes
+  when someone edits it does not need a cursor. Order controls the reading
+  sequence, not placement: tiles are still packed shortest-column-first.
+- **Configurable grid.** Column count and gap are Panel settings rather than
+  constants. The per-tile column choice is generated from the column count so
+  the two cannot drift apart, and the gap no longer affects how many columns
+  there are.
 - **Content sync.** `npm run content:pull` mirrors the server's content
   directory down to the local checkout and archives it as a dated tarball;
   `content:status` compares the two without touching either. Content is
@@ -34,6 +44,11 @@ blueprints — may change in any minor release. See `docs/RELEASING.md`.
   removing the chunk rather than re-encoding — and a one-off repair script
   (`tools/content/fix-icc-profiles.php`) cleans files uploaded earlier.
   Affected 18 of 34 PNGs on this site.
+- **Project layers are sized and ordered individually.** Each layer takes its
+  own image's height instead of stretching to the tallest in the stack, which
+  left shorter images on a band of bare paper, and sits centred on the sheet
+  behind it. Layers are ordered by the height they render at, so the largest
+  sits at the back. Tile titles are gone for now.
 - **Project layer stacks sit straight.** The layers were tilted with
   `rotateX` inside a `perspective`, which is a perspective projection: edges
   converge and each layer lands at a slightly different scale and on
