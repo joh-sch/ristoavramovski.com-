@@ -6,7 +6,8 @@
  * rather than another branch here.
  *
  * data-span says how many columns the tile occupies; the layout measures the
- * rest. Image tiles do not need to advertise their ratio here — lazy-img
+ * rest. A curated grid passes a span in to override the post's own size; the
+ * layout clamps whatever arrives to the current column count. Image tiles do not need to advertise their ratio here — lazy-img
  * already puts the server-known dimensions on the <img> as an aspect-ratio,
  * so the browser reserves the correct space before the image loads and a
  * measurement taken straight away is already right.
@@ -16,9 +17,13 @@
 $type = $post->intendedTemplate()->name();
 $size = (string) $post->size()->or('m');
 
+// isset(), not ??, because the variable is simply absent unless a caller
+// passed one — and reading an undefined variable is fatal here, not a notice.
+$override = isset($span) ? $span : null;
+
 // Large tiles take two columns where there is room, which is what gives the
 // feed its varied rhythm. The layout clamps this to the column count.
-$span = $size === 'l' ? 2 : 1;
+$span = $override !== null ? (int) $override : ($size === 'l' ? 2 : 1);
 
 ?>
 <article

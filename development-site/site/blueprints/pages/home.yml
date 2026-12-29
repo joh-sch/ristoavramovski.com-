@@ -5,20 +5,99 @@ options:
   changeStatus: false
   delete: false
 
-columns:
-  - width: 2/3
-    fields:
-      text:
-        type: textarea
-        label: Text
-        buttons:
-          - bold
-          - italic
-          - link
-
-  - width: 1/3
-    sections:
-      meta:
-        type: fields
+tabs:
+  content:
+    label: Content
+    icon: text
+    columns:
+      - width: 2/3
         fields:
-          description: fields/description
+          text:
+            type: textarea
+            label: Text
+            buttons:
+              - bold
+              - italic
+              - link
+
+          curated:
+            type: structure
+            label: Curated grid
+            when:
+              layoutMode: curated
+            empty: Nothing here yet — add an item to start composing the grid.
+            columns:
+              item:
+                width: 2/3
+              span:
+                width: 1/3
+            fields:
+              item:
+                type: pages
+                label: Item
+                max: 1
+                query: site.curatable
+                help: A project or a post.
+              span:
+                extends: fields/tile-span
+
+      - width: 1/3
+        sections:
+          meta:
+            type: fields
+            fields:
+              description: fields/description
+
+  settings:
+    label: Settings
+    icon: cog
+    columns:
+      - width: 1/4
+        fields:
+          gridColumns:
+            type: select
+            label: Column count
+            default: 4
+            empty: false
+            options:
+              1: "1"
+              2: "2"
+              3: "3"
+              4: "4"
+              5: "5"
+              6: "6"
+              7: "7"
+              8: "8"
+              9: "9"
+              10: "10"
+              11: "11"
+              12: "12"
+            help: >
+              Columns on a wide screen. Narrower screens drop columns
+              automatically so a tile never gets too thin to read.
+
+      - width: 1/4
+        fields:
+          gridGap:
+            type: number
+            label: Gap
+            default: 16
+            min: 0
+            max: 160
+            step: 1
+            after: px
+            help: Space between grid items. 0 makes the grid flush.
+
+      - width: 1/2
+        fields:
+          layoutMode:
+            type: select
+            label: Front page layout
+            default: chronological
+            empty: false
+            options:
+              chronological: Chronological — newest first
+              curated: Curated — hand-ordered
+            help: >
+              Curated shows only the items listed on the Content tab, in the
+              order given. Everything else is hidden from the front page.

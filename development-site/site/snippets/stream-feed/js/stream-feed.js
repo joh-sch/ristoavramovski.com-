@@ -7,16 +7,36 @@ import { refreshLazyLoad } from '../../../../app/modules/LazyLoad.js';
 ///// Assets /////
 //////////////////
 
-// Column count by container width. Tiles never get narrower than roughly
-// 18rem, which is about where a text tile stops being readable.
-const BREAKPOINTS = [
-  { minWidth: 0, columns: 1 },
-  { minWidth: 560, columns: 2 },
-  { minWidth: 880, columns: 3 },
-  { minWidth: 1200, columns: 4 },
-];
+// Narrowest a tile may get before the screen is considered too small for
+// another column. This governs the count alone — the gap is deliberately not
+// part of it, so spacing changes how wide tiles are without changing how many
+// there are.
+const MIN_TILE = 220;
 
-const GAP = 16;
+// Absolute floor. Only reached when the gap is large enough that the tiles
+// would otherwise be squeezed to nothing.
+const MIN_VISIBLE = 40;
+
+const DEFAULT_COLUMNS = 4;
+const DEFAULT_GAP = 16;
+
+/**
+ * How many columns to use, never more than the configured count.
+ *
+ * The count is a target, not a ceiling to negotiate: a gap must not quietly
+ * reduce it, because a curated row whose spans add up to the count would then
+ * wrap. Only two things lower it — a screen too narrow to host that many
+ * tiles, and a gap so wide the tiles would disappear entirely.
+ */
+function columnsFor(width, max, gap) {
+  let columns = Math.max(1, Math.min(max, Math.floor(width / MIN_TILE)));
+
+  while (columns > 1 && (width - gap * (columns - 1)) / columns < MIN_VISIBLE) {
+    columns--;
+  }
+
+  return columns;
+}
 
 // Comp. class ///
 //////////////////
@@ -69,6 +89,8 @@ export default class StreamFeed extends Component {
       name: 'StreamFeed',
       feedUrl: '',
       cursor: null,
+      columns: DEFAULT_COLUMNS,
+      gap: DEFAULT_GAP,
       logs: false,
     };
 
@@ -76,6 +98,8 @@ export default class StreamFeed extends Component {
     ////////////////////////
 
     this.columns = 0;
+    this.maxColumns = DEFAULT_COLUMNS;
+    this.gap = DEFAULT_GAP;
     this.columnHeights = [];
     this.columnWidth = 0;
     this.loading = false;
@@ -93,6 +117,15 @@ export default class StreamFeed extends Component {
     if (!this.ref.grid) return;
 
     this.element.classList.add('is-masonry');
+
+    const max = parseInt(this.options.columns, 10);
+    this.maxColumns = max > 0 ? max : DEFAULT_COLUMNS;
+
+    // A gap of 0 is a legitimate choice — a flush grid — so this checks for a
+    // usable number rather than for truthiness.
+    const gap = parseInt(this.options.gap, 10);
+    this.gap = Number.isFinite(gap) && gap >= 0 ? gap : DEFAULT_GAP;
+
     this.layoutAll();
 
     // Observing the grid rather than the window catches sidebars and zoom,
@@ -126,13 +159,13 @@ export default class StreamFeed extends Component {
     const width = this.ref.grid.clientWidth;
     if (width === 0) return;
 
-    this.columns = BREAKPOINTS.reduce((n, bp) => (width >= bp.minWidth ? bp.columns : n), 1);
+    this.columns = columnsFor(width, this.maxColumns, this.gap);
     // Floored, not fractional. A fractional column width puts every column
     // after the first on a half-pixel, and everything inside it then renders
     // off the pixel grid — which reads as softened, very slightly misaligned
     // edges on the stacked project layers. The grid gives up at most
     // (columns - 1) pixels of width on the right to keep every tile sharp.
-    this.columnWidth = Math.floor((width - GAP * (this.columns - 1)) / this.columns);
+    this.columnWidth = Math.floor((width - this.gap * (this.columns - 1)) / this.columns);
     this.columnHeights = new Array(this.columns).fill(0);
 
     this.place(Array.from(this.ref.grid.children));
@@ -146,7 +179,7 @@ export default class StreamFeed extends Component {
     // measurement is needed to decide it.
     const items = tiles.map((tile) => {
       const span = Math.min(parseInt(tile.dataset.span || '1', 10) || 1, this.columns);
-      const width = this.columnWidth * span + GAP * (span - 1);
+      const width = this.columnWidth * span + this.gap * (span - 1);
 
       tile.style.width = `${width}px`;
 
@@ -169,10 +202,10 @@ export default class StreamFeed extends Component {
       const column = this.shortestColumn(span);
       const top = Math.max(...this.columnHeights.slice(column, column + span));
 
-      tile.style.transform = `translate3d(${column * (this.columnWidth + GAP)}px, ${top}px, 0)`;
+      tile.style.transform = `translate3d(${column * (this.columnWidth + this.gap)}px, ${top}px, 0)`;
 
       for (let i = column; i < column + span; i++) {
-        this.columnHeights[i] = top + height + GAP;
+        this.columnHeights[i] = top + height + this.gap;
       }
 
       tile.style.containIntrinsicSize = `${Math.round(width)}px ${Math.round(height)}px`;
@@ -207,7 +240,7 @@ export default class StreamFeed extends Component {
     const width = this.ref.grid.clientWidth;
     if (width === 0) return;
 
-    const columns = BREAKPOINTS.reduce((n, bp) => (width >= bp.minWidth ? bp.columns : n), 1);
+    const columns = columnsFor(width, this.maxColumns, this.gap);
 
     // Width changes within a breakpoint still need the tiles re-measured,
     // but this is the cheap common case: nothing to do if nothing moved.

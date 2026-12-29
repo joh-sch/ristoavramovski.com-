@@ -6,6 +6,7 @@ use Risto\Stream\Stream;
 
 // Paths are relative: load() resolves them against the base dir argument.
 load([
+    'Risto\\Stream\\Curated' => 'src/Curated.php',
     'Risto\\Stream\\Drawing' => 'src/Drawing.php',
     'Risto\\Stream\\Feed'   => 'src/Feed.php',
     'Risto\\Stream\\FeedIndex' => 'src/FeedIndex.php',
@@ -172,6 +173,41 @@ Kirby::plugin('risto/stream', [
         },
     ],
 
+    /**
+     * A field whose options depend on another field's value.
+     *
+     * Blueprints under site/blueprints are YAML only, but a plugin may
+     * register one as a callable that returns the array — which is what lets
+     * the per-tile column choice follow the grid's own column count instead
+     * of being a second, hand-maintained list that silently drifts out of
+     * step with it.
+     *
+     * The value read here is the saved one. Changing the column count and
+     * then opening the picker in the same unsaved session still shows the
+     * previous range until the page is saved and reloaded.
+     */
+    'blueprints' => [
+        'fields/tile-span' => function (Kirby $kirby): array {
+            $home = $kirby->site()->homePage();
+            $max  = (int) ($home?->gridColumns()->or(4)->value() ?? 4);
+            $max  = max(1, min(12, $max));
+
+            $options = [];
+
+            for ($columns = 1; $columns <= $max; $columns++) {
+                $options[$columns] = (string) $columns;
+            }
+
+            return [
+                'type'    => 'select',
+                'label'   => 'Columns',
+                'options' => $options,
+                'help'    => 'Leave empty to use the item\'s own tile size. '
+                           . 'The range follows the grid\'s column count.',
+            ];
+        },
+    ],
+
     'siteMethods' => [
         /**
          * One page of the feed, newest first.
@@ -180,6 +216,13 @@ Kirby::plugin('risto/stream', [
          */
         'feed' => function (string|null $cursor = null): array {
             return Feed::instance()->posts($cursor);
+        },
+
+        /**
+         * Everything the curated grid's page picker may offer.
+         */
+        'curatable' => function (): \Kirby\Cms\Pages {
+            return \Risto\Stream\Curated::selectable();
         },
     ],
 

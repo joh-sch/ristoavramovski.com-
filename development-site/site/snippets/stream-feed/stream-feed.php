@@ -7,10 +7,16 @@
  * enhancement, not a requirement, and the "Older posts" link below works on
  * its own.
  *
- * @var array{posts: Kirby\Cms\Pages, nextCursor: string|null} $feed
+ * @var array<int, array{post: Kirby\Cms\Page, span: int|null}> $items
+ * @var string|null $nextCursor
+ * @var int|null $columns
+ * @var int|null $gap
  */
 
-$feed = $feed ?? ['posts' => new Kirby\Cms\Pages([]), 'nextCursor' => null];
+$items      = $items ?? [];
+$nextCursor = $nextCursor ?? null;
+$columns    = max(1, (int) ($columns ?? 4));
+$gap        = max(0, (int) ($gap ?? 16));
 
 ?>
 
@@ -18,28 +24,30 @@ $feed = $feed ?? ['posts' => new Kirby\Cms\Pages([]), 'nextCursor' => null];
   g-component="StreamFeed"
   g-options  ='<?= json_encode((object) [
       'feedUrl' => url('_api/feed'),
-      'cursor'  => $feed['nextCursor'],
+      'cursor'  => $nextCursor,
+      'columns' => $columns,
+      'gap'     => $gap,
   ]) ?>'
   class      ="stream-feed">
 
   <div g-ref="grid" class="stream-feed__grid">
-    <?php foreach ($feed['posts'] as $post): ?>
-      <?php snippet('post/tile', ['post' => $post]) ?>
+    <?php foreach ($items as $item): ?>
+      <?php snippet('post/tile', ['post' => $item['post'], 'span' => $item['span']]) ?>
     <?php endforeach ?>
   </div>
 
-  <?php if ($feed['posts']->isEmpty()): ?>
+  <?php if ($items === []): ?>
     <p class="stream-feed__empty">
       <?= kirby()->user() ? 'Nothing here yet — use + to add the first post.' : 'Nothing here yet.' ?>
     </p>
   <?php endif ?>
 
-  <?php if ($feed['nextCursor'] !== null): ?>
+  <?php if ($nextCursor !== null): ?>
     <div g-ref="sentinel" class="stream-feed__sentinel" aria-hidden="true"></div>
 
     <?php // The no-JS path, and a fallback if the observer never fires. ?>
     <p g-ref="more" class="stream-feed__more">
-      <a href="?cursor=<?= esc($feed['nextCursor'], 'attr') ?>" data-no-swup>Older posts</a>
+      <a href="?cursor=<?= esc($nextCursor, 'attr') ?>" data-no-swup>Older posts</a>
     </p>
   <?php endif ?>
 
