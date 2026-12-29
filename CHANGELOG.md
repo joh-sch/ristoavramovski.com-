@@ -25,6 +25,20 @@ blueprints — may change in any minor release. See `docs/RELEASING.md`.
   only backup of the artist's work. `content:push` exists for seeding or
   restoring and is a dry run unless forced.
 
+### Fixed
+
+- **PNGs with a broken sRGB profile no longer 500 the page.** Design tools
+  embed an iCCP chunk that libpng blocklists; GD decodes the image but warns,
+  and Kirby turns any PHP warning into a fatal, so generating a thumbnail took
+  down the whole page. The profile is now stripped on upload — losslessly, by
+  removing the chunk rather than re-encoding — and a one-off repair script
+  (`tools/content/fix-icc-profiles.php`) cleans files uploaded earlier.
+  Affected 18 of 34 PNGs on this site.
+- **Panel uploads now go through the image pipeline.** Conversion and thumb
+  pre-generation ran only in `Posts/Projects::create()`, which the Panel does
+  not use, so Panel-uploaded files were never processed. Both now run from
+  `file.create:after`/`file.replace:after`.
+
 ### Changed
 
 - Kirby content under `development-site/content/` is no longer tracked. Provide

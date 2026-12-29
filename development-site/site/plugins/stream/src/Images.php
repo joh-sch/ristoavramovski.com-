@@ -28,6 +28,9 @@ final class Images
     /** Formats we are willing to emit, best first. */
     private const PREFERRED = ['avif', 'webp', 'jpg'];
 
+    /** The eight bytes every PNG starts with. */
+    private const PNG_SIGNATURE = "\x89PNG\r\n\x1a\n";
+
     private static array $cache = [];
 
     /**
@@ -237,6 +240,176 @@ final class Images
         }
     }
 
+    /**
+     * Removes a broken embedded colour profile from a PNG upload.
+     *
+     * Design tools routinely write an iCCP chunk that *claims* to be sRGB but
+     * carries one of the malformed profiles libpng keeps a blocklist for. GD
+     * then emits "libpng warning: iCCP: known incorrect sRGB profile" while
+     * decoding the image perfectly well — and Kirby turns any PHP warning into
+     * a fatal, so a cosmetic complaint 500s the whole page the moment a thumb
+     * is generated. Measured on this project: 18 of 34 uploaded PNGs.
+     *
+     * Production uses imagick, which ignores the problem, so this only bites
+     * where GD is the driver. It is still fixed at upload rather than papered
+     * over locally, because a server that ever falls back to GD would take the
+     * live site down on content that was already there.
+     *
+     * Returns true when the file was rewritten.
+     */
+    public static function sanitiseProfile(File $file): bool
+    {
+        if (strtolower($file->extension()) !== 'png') {
+            return false;
+        }
+
+        $root = $file->root();
+
+        if ($root === null || is_file($root) === false) {
+            return false;
+        }
+
+        if (self::hasStrippableIccProfile($root) === false) {
+            return false;
+        }
+
+        return self::stripIccProfile($root);
+    }
+
+    /**
+     * Does this PNG carry an embedded sRGB profile that can safely go?
+     *
+     * Detected structurally — parse the iCCP chunk and inflate the profile —
+     * rather than by asking GD whether it complains. GD is not a usable oracle
+     * here: measured on the same file, MAMP's PHP 8.5 raises a catchable PHP
+     * warning, this machine's Homebrew PHP 8.4 says nothing at all, and the
+     * production PHP 8.3 writes libpng's message straight to stderr without
+     * raising anything PHP can catch. Detection that varies by libpng build
+     * would strip on one machine and not the next.
+     *
+     * The rule is "the profile declares itself sRGB", which is both portable
+     * and conservative. Such a profile is redundant — sRGB is what a decoder
+     * assumes in its absence — so dropping it cannot shift a colour, while the
+     * broken variants libpng blocklists are all sRGB-claiming and so are
+     * caught. A genuine wide-gamut profile (Display P3, Adobe RGB) does not
+     * match and is left alone; an artist's colour management is not ours to
+     * discard.
+     *
+     * Every offending file on this site carried the same one: the 3144-byte
+     * "sRGB IEC61966-2.1" profile, the canonical broken entry in libpng's
+     * table.
+     */
+    public static function hasStrippableIccProfile(string $root): bool
+    {
+        $data = @file_get_contents($root);
+
+        if ($data === false) {
+            return false;
+        }
+
+        $chunk = self::findIccChunk($data);
+
+        if ($chunk === null) {
+            return false;
+        }
+
+        // The chunk is a null-terminated Latin-1 name, a compression-method
+        // byte, then the zlib-compressed profile.
+        $split = strpos($chunk, "\0");
+
+        if ($split === false) {
+            return false;
+        }
+
+        $name    = substr($chunk, 0, $split);
+        $profile = @zlib_decode(substr($chunk, $split + 2));
+
+        if (stripos($name, 'sRGB') !== false) {
+            return true;
+        }
+
+        // Fall back to the profile's own description when the chunk name is
+        // something generic like "ICC Profile".
+        return is_string($profile) === true && stripos($profile, 'sRGB') !== false;
+    }
+
+    /**
+     * Drops every iCCP chunk, leaving the pixel data untouched.
+     *
+     * Chunk surgery rather than a re-encode: the upload is the artist's
+     * archival copy, and decoding and re-writing it through GD would requantise
+     * the image and discard every other ancillary chunk with it. A PNG is a
+     * signature followed by length/type/data/CRC records, so the offending
+     * record can simply be omitted — the result is byte-identical apart from
+     * the profile.
+     */
+    public static function stripIccProfile(string $root): bool
+    {
+        $data = @file_get_contents($root);
+
+        if ($data === false || str_starts_with($data, self::PNG_SIGNATURE) === false) {
+            return false;
+        }
+
+        $length  = strlen($data);
+        $offset  = strlen(self::PNG_SIGNATURE);
+        $out     = self::PNG_SIGNATURE;
+        $removed = false;
+
+        while ($offset + 8 <= $length) {
+            $header = unpack('Nsize/a4type', substr($data, $offset, 8));
+
+            if ($header === false) {
+                return false;
+            }
+
+            $size = $header['size'];
+            $type = $header['type'];
+            // length (4) + type (4) + data + CRC (4)
+            $next = $offset + 12 + $size;
+
+            // A truncated or malformed file is left exactly as it is rather
+            // than half-rewritten.
+            if ($size < 0 || $next > $length) {
+                return false;
+            }
+
+            if ($type === 'iCCP') {
+                $removed = true;
+            } else {
+                $out .= substr($data, $offset, 12 + $size);
+            }
+
+            $offset = $next;
+
+            if ($type === 'IEND') {
+                break;
+            }
+        }
+
+        if ($removed === false) {
+            return false;
+        }
+
+        // Write-then-rename: a crash mid-write must not leave the artist with
+        // a truncated original.
+        $tmp = $root . '.icc-' . bin2hex(random_bytes(6));
+
+        if (@file_put_contents($tmp, $out) === false) {
+            @unlink($tmp);
+
+            return false;
+        }
+
+        if (@rename($tmp, $root) === false) {
+            @unlink($tmp);
+
+            return false;
+        }
+
+        return true;
+    }
+
     // ── internals ───────────────────────────────────────────────────────────
 
     /**
@@ -263,6 +436,50 @@ final class Images
         $image->setImageOrientation(Imagick::ORIENTATION_TOPLEFT);
 
         return $image;
+    }
+
+    /**
+     * The raw body of the first iCCP chunk, or null if there is not one.
+     */
+    private static function findIccChunk(string $data): string|null
+    {
+        if (str_starts_with($data, self::PNG_SIGNATURE) === false) {
+            return null;
+        }
+
+        // Cheap reject before walking a multi-megabyte file chunk by chunk.
+        if (str_contains($data, 'iCCP') === false) {
+            return null;
+        }
+
+        $length = strlen($data);
+        $offset = strlen(self::PNG_SIGNATURE);
+
+        while ($offset + 8 <= $length) {
+            $header = unpack('Nsize/a4type', substr($data, $offset, 8));
+
+            if ($header === false) {
+                return null;
+            }
+
+            $size = $header['size'];
+
+            if ($size < 0 || $offset + 12 + $size > $length) {
+                return null;
+            }
+
+            if ($header['type'] === 'iCCP') {
+                return substr($data, $offset + 8, $size);
+            }
+
+            if ($header['type'] === 'IEND') {
+                return null;
+            }
+
+            $offset += 12 + $size;
+        }
+
+        return null;
     }
 
     private static function hasImagickFormat(string $format): bool

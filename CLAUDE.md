@@ -173,5 +173,22 @@ tools/release/           ← optional GitHub release automation
   overwrite and use the last match for historic reasons"). `content/stream/`
   held both `default.txt` and `stream.txt`, and resolved to `stream` purely
   because `s` sorts after `d`. Renaming a template can flip it.
+- **Uploads arrive by two routes, and only one went through the pipeline.**
+  The composer calls `Posts/Projects::create()`, which runs `Images::convert()`
+  and `pregenerate()`. The Panel does not — so every Panel-uploaded file
+  skipped both. Image work belongs in `file.create:after`/`file.replace:after`,
+  which catch both.
+- **A broken sRGB profile in a PNG is a 500, not a warning.** Design tools emit
+  an iCCP chunk claiming to be sRGB that libpng blocklists; GD decodes the
+  image fine but warns, and Kirby escalates any PHP warning to a fatal — so a
+  cosmetic complaint takes down any page that generates a thumb. Production
+  (imagick) is immune, which is exactly why it goes unnoticed.
+  `Images::sanitiseProfile()` strips it on upload.
+- **Do not ask GD whether a profile is broken.** Measured on one file:
+  MAMP PHP 8.5 raises a catchable PHP warning, Homebrew PHP 8.4 says nothing,
+  and the production PHP 8.3 writes libpng's message to stderr without raising
+  anything PHP can see. `Images::hasStrippableIccProfile()` therefore parses
+  the iCCP chunk itself and matches on the profile declaring sRGB — portable,
+  and it leaves genuine wide-gamut profiles alone.
 - **Never commit** generated assets, `vendor/`, `storage/`, `media/`, or
   `config.localhost.php`.

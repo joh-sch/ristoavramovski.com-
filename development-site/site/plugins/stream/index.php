@@ -53,6 +53,19 @@ Kirby::plugin('risto/stream', [
     ],
 
     'hooks' => [
+        /**
+         * Uploads reach the content directory by two different routes: the
+         * composer, which runs them through Posts/Projects::create(), and the
+         * Panel, which does not. A hook is the only place that catches both —
+         * every project image already on this site arrived via the Panel and
+         * was therefore never processed at all.
+         */
+        'file.create:after' => function ($file) {
+            \Risto\Stream\Images::sanitiseProfile($file);
+        },
+        'file.replace:after' => function ($newFile) {
+            \Risto\Stream\Images::sanitiseProfile($newFile);
+        },
         'page.create:before' => function ($page) {
             if (Stream::isPost($page) === true
                 || $page->intendedTemplate()->name() === 'project'
